@@ -1,0 +1,134 @@
+{
+  "model": "RandomForestClassifier",
+  "trained_at": "2026-12-11T19:25:18Z",
+  "features": [
+    "duration",
+    "protocol_type",
+    "service",
+    "flag",
+    "src_bytes",
+    "dst_bytes",
+    "count",
+    "srv_count",
+    "serror_rate",
+    "dst_host_srv_count"
+  ],
+  "categorical_features": [
+    "protocol_type",
+    "service",
+    "flag"
+  ],
+  "numeric_features": [
+    "duration",
+    "src_bytes",
+    "dst_bytes",
+    "count",
+    "srv_count",
+    "serror_rate",
+    "dst_host_srv_count"
+  ],
+  "labels": [
+    "Normal",
+    "DoS",
+    "Probe",
+    "R2L",
+    "U2R"
+  ],
+  "dataset": {
+    "train_rows": 125973,
+    "test_rows": 22544,
+    "train_file": "data/KDDTrain+.txt",
+    "test_file": "data/KDDTest+.txt"
+  },
+  "hyperparameters": {
+    "n_estimators": 200,
+    "random_state": 42,
+    "n_jobs": -1,
+    "class_weight": "balanced"
+  },
+  "metrics": {
+    "accuracy": 0.7422374024130589,
+    "macro_f1": 0.5572279255226235,
+    "per_class": {
+      "Normal": {
+        "precision": 0.6406719475553128,
+        "recall": 0.9661208938317372,
+        "f1": 0.7704372818723055,
+        "support": 9711
+      },
+      "DoS": {
+        "precision": 0.958024275118004,
+        "recall": 0.7617962466487935,
+        "f1": 0.848715651135006,
+        "support": 7460
+      },
+      "Probe": {
+        "precision": 0.8309373202990225,
+        "recall": 0.5968608013217679,
+        "f1": 0.6947115384615384,
+        "support": 2421
+      },
+      "R2L": {
+        "precision": 0.9812206572769953,
+        "recall": 0.07244367417677643,
+        "f1": 0.13492575855390573,
+        "support": 2885
+      },
+      "U2R": {
+        "precision": 0.875,
+        "recall": 0.208955223880597,
+        "f1": 0.3373493975903614,
+        "support": 67
+      }
+    },
+    "confusion_matrix": [
+      [
+        9382,
+        70,
+        257,
+        1,
+        1
+      ],
+      [
+        1749,
+        5683,
+        28,
+        0,
+        0
+      ],
+      [
+        799,
+        177,
+        1445,
+        0,
+        0
+      ],
+      [
+        2664,
+        2,
+        9,
+        209,
+        1
+      ],
+      [
+        50,
+        0,
+        0,
+        3,
+        14
+      ]
+    ]
+  },
+  "feature_importance": {
+    "duration": 0.055678598480352094,
+    "protocol_type": 0.051601630106291485,
+    "service": 0.22053725273853422,
+    "flag": 0.1095154472066996,
+    "src_bytes": 0.15500548930352173,
+    "dst_bytes": 0.09967634492206758,
+    "count": 0.07390825709163107,
+    "srv_count": 0.06517554106375152,
+    "serror_rate": 0.05039838264222029,
+    "dst_host_srv_count": 0.11850305644493041
+  }
+}

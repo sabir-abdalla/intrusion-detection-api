@@ -1,0 +1,31 @@
+# Version control and CI metadata are not needed inside the image.
+.git
+.gitignore
+.github
+
+# Local virtual environments, interpreters and tool caches.
+.venv
+venv
+__pycache__
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+.mypy_cache
+.ruff_cache
+
+# Development-only assets that are not required at inference time.
+data
+notebooks
+tests
+.probe
+README.md
+requirements-dev.txt
+
+# OS / editor cruft and local logs.
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+*.log
