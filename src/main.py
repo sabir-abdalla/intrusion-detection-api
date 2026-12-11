@@ -1,14 +1,3 @@
-"""FastAPI application for NSL-KDD intrusion-detection inference.
-
-Run the service with::
-
-    uvicorn src.main:app --host 0.0.0.0 --port 8000
-
-The application imports without touching disk.  Model artifacts are preloaded in
-the lifespan handler, and are otherwise loaded lazily by the first prediction;
-if they are missing, prediction returns HTTP 503 instead of crashing the process.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -52,14 +41,8 @@ shared preprocessing contract in ``src.preprocess``; categorical values that wer
 not seen during training are accepted and encoded as all-zero indicator blocks.
 """.strip()
 
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Preload model artifacts and metadata without ever aborting startup.
-
-    A missing or corrupt artifact is logged as a warning so the process can
-    still serve ``/`` and ``/health``; affected endpoints return HTTP 503.
-    """
     try:
         load_artifacts()
         logger.info("Model artifacts preloaded during startup.")
@@ -69,7 +52,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             "endpoints will return HTTP 503 until they are provided: %s",
             exc,
         )
-    except Exception:  # pragma: no cover - defensive: never crash startup
+    except Exception:
         logger.warning(
             "Unexpected error while preloading model artifacts; the API will "
             "continue with lazy loading.",
@@ -85,7 +68,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             "return HTTP 503 until it is provided: %s",
             exc,
         )
-    except Exception:  # pragma: no cover - defensive: never crash startup
+    except Exception:
         logger.warning(
             "Unexpected error while preloading model metadata.",
             exc_info=True,
@@ -95,7 +78,6 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
     logger.info("AI Threat Detection API shutting down.")
 
-
 app = FastAPI(
     title=SERVICE_NAME,
     version=API_VERSION,
@@ -103,12 +85,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-
 @app.exception_handler(ModelNotLoadedError)
 async def model_not_loaded_exception_handler(
     request: Request, exc: ModelNotLoadedError
 ) -> JSONResponse:
-    """Return HTTP 503 with an actionable detail when artifacts are missing."""
     logger.error(
         "Model unavailable while handling %s %s: %s",
         request.method,
@@ -123,12 +103,10 @@ async def model_not_loaded_exception_handler(
         },
     )
 
-
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(
     request: Request, exc: Exception
 ) -> JSONResponse:
-    """Return a generic HTTP 500 payload and log the traceback."""
     logger.error(
         "Unhandled exception while handling %s %s: %s",
         request.method,
@@ -141,7 +119,6 @@ async def unhandled_exception_handler(
         content={"detail": "Internal server error."},
     )
 
-
 @app.get(
     "/",
     response_model=RootResponse,
@@ -149,7 +126,6 @@ async def unhandled_exception_handler(
     tags=["service"],
 )
 def read_root() -> RootResponse:
-    """Return service name, version, docs URL and the exposed endpoints."""
     return RootResponse(
         service=SERVICE_NAME,
         name=SERVICE_NAME,
@@ -163,7 +139,6 @@ def read_root() -> RootResponse:
         ],
     )
 
-
 @app.get(
     "/health",
     response_model=HealthResponse,
@@ -171,11 +146,6 @@ def read_root() -> RootResponse:
     tags=["service"],
 )
 def health_check() -> HealthResponse:
-    """Report service health and whether the model artifacts can be loaded.
-
-    This endpoint always returns HTTP 200, even when the artifacts are missing;
-    ``model_loaded`` distinguishes the two states.
-    """
     try:
         load_artifacts()
         model_loaded = True
@@ -184,7 +154,6 @@ def health_check() -> HealthResponse:
         model_loaded = False
 
     return HealthResponse(status="ok", model_loaded=model_loaded)
-
 
 @app.post(
     "/api/v1/predict",
@@ -195,16 +164,9 @@ def health_check() -> HealthResponse:
 def predict_connection(
     payload: PredictionRequest,
 ) -> PredictionResponse | JSONResponse:
-    """Classify one connection as Normal, DoS, Probe, R2L or U2R.
-
-    Invalid request bodies are rejected by FastAPI with the standard HTTP 422
-    response.  Missing model artifacts produce HTTP 503; unexpected inference
-    failures produce HTTP 500 with a generic detail.
-    """
     try:
         threat_type, confidence = run_prediction(payload.model_dump())
     except ModelNotLoadedError:
-        # Delegated to the registered ModelNotLoadedError handler -> HTTP 503.
         raise
     except Exception:
         logger.exception(
@@ -231,7 +193,6 @@ def predict_connection(
         confidence=confidence,
     )
 
-
 @app.get(
     "/api/v1/metadata",
     response_model=MetadataResponse,
@@ -239,11 +200,6 @@ def predict_connection(
     tags=["inference"],
 )
 def metadata_endpoint() -> MetadataResponse:
-    """Return the feature contract and the model card from ``metadata.json``.
-
-    Returns HTTP 503 through the ``ModelNotLoadedError`` handler when either the
-    model artifacts or the metadata file are unavailable.
-    """
     metadata = get_metadata()
     load_artifacts()
 

@@ -1,18 +1,3 @@
-"""Train and evaluate the NSL-KDD intrusion detection model.
-
-Run from the project root::
-
-    .\\.venv\\Scripts\\python.exe -m src.train
-
-The script loads the canonical train/test splits (downloading them when absent),
-fits the shared :class:`~src.preprocess.Preprocessor`, trains a random forest,
-reports metrics on ``KDDTest+`` and writes the production artifacts:
-
-* ``model.pkl``   - fitted ``RandomForestClassifier``
-* ``scaler.pkl``  - fitted ``Preprocessor`` (encoder + scaler)
-* ``metadata.json`` - features, labels, hyperparameters and test metrics
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -26,7 +11,6 @@ from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, "") and str(PROJECT_ROOT) not in sys.path:
-    # Allow ``python src/train.py`` in addition to ``python -m src.train``.
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import joblib
@@ -58,7 +42,6 @@ SCALER_PATH = PROJECT_ROOT / "scaler.pkl"
 METADATA_PATH = PROJECT_ROOT / "metadata.json"
 
 RANDOM_STATE = 42
-#: Exact estimator configuration captured in ``metadata.json``.
 RF_PARAMS: dict[str, Any] = {
     "n_estimators": 200,
     "random_state": RANDOM_STATE,
@@ -66,9 +49,7 @@ RF_PARAMS: dict[str, Any] = {
     "class_weight": "balanced",
 }
 
-
 def _load_downloader() -> ModuleType:
-    """Import ``data/download_data.py`` by path (``data`` is not a package)."""
     module_path = DATA_DIR / "download_data.py"
     spec = importlib.util.spec_from_file_location("nsl_kdd_download", module_path)
     if spec is None or spec.loader is None:
@@ -77,9 +58,7 @@ def _load_downloader() -> ModuleType:
     spec.loader.exec_module(module)
     return module
 
-
 def ensure_dataset() -> None:
-    """Download the train/test files when either is missing or empty."""
     missing = [
         path.name
         for path in (TRAIN_FILE, TEST_FILE)
@@ -90,41 +69,18 @@ def ensure_dataset() -> None:
     print(f"Missing dataset file(s): {', '.join(missing)} - downloading...")
     _load_downloader().run(data_dir=DATA_DIR)
 
-
 def load_split(path: Path) -> tuple[pd.DataFrame, np.ndarray]:
-    """Load one split and return ``(features, mapped_labels)``.
-
-    Args:
-        path: Dataset file path.
-
-    Returns:
-        Feature DataFrame with :data:`FEATURES` columns and a label array.
-
-    Raises:
-        ValueError: If a raw class value is not part of the NSL-KDD taxonomy.
-    """
     frame = load_nsl_kdd(path)
     features = frame.loc[:, FEATURES].copy()
     labels = np.asarray([map_label(value) for value in frame["class"]], dtype=object)
     unknown = sorted(set(labels) - set(LABELS))
-    if unknown:  # pragma: no cover - map_label already raises for unknown names
+    if unknown:
         raise ValueError(f"Unexpected mapped labels: {unknown}")
     return features, labels
-
 
 def aggregate_feature_importances(
     preprocessor: Preprocessor, model: RandomForestClassifier
 ) -> dict[str, float]:
-    """Sum one-hot encoded impurity importances back to the input features.
-
-    Args:
-        preprocessor: Fitted preprocessor used to build the model matrix.
-        model: Fitted random forest with ``feature_importances_``.
-
-    Returns:
-        Mapping of every entry in :data:`FEATURES` to its total importance.
-        Values sum to ``1.0`` (up to floating point error).
-    """
     importances = np.asarray(model.feature_importances_, dtype=np.float64)
     encoded_names = preprocessor.get_feature_names_out()
     if len(encoded_names) != len(importances):
@@ -149,11 +105,9 @@ def aggregate_feature_importances(
         totals[owner] += float(value)
     return {feature: totals[feature] for feature in FEATURES}
 
-
 def evaluate(
     model: RandomForestClassifier, X_test: np.ndarray, y_test: np.ndarray
 ) -> dict[str, Any]:
-    """Compute accuracy, macro F1, per-class metrics and the confusion matrix."""
     y_pred = model.predict(X_test)
 
     report = classification_report(
@@ -182,7 +136,6 @@ def evaluate(
         "confusion_matrix": matrix.astype(int).tolist(),
     }
 
-
 def build_metadata(
     *,
     metrics: dict[str, Any],
@@ -190,7 +143,6 @@ def build_metadata(
     train_rows: int,
     test_rows: int,
 ) -> dict[str, Any]:
-    """Assemble the ``metadata.json`` payload required by the API contract."""
     trained_at = (
         datetime.now(timezone.utc)
         .isoformat(timespec="seconds")
@@ -214,17 +166,13 @@ def build_metadata(
         "feature_importance": feature_importance,
     }
 
-
 def _print_header(title: str) -> None:
-    """Print a compact section header."""
     print()
     print("=" * 72)
     print(title)
     print("=" * 72)
 
-
 def _print_metrics(prefix: str, metrics: dict[str, Any]) -> None:
-    """Print accuracy, macro F1 and the per-class table."""
     print(f"{prefix} accuracy : {metrics['accuracy']:.4f}")
     print(f"{prefix} macro F1 : {metrics['macro_f1']:.4f}")
     print()
@@ -237,9 +185,7 @@ def _print_metrics(prefix: str, metrics: dict[str, Any]) -> None:
             f"{row['f1']:>10.4f}{row['support']:>10d}"
         )
 
-
 def _print_confusion_matrix(metrics: dict[str, Any]) -> None:
-    """Print the confusion matrix with row/column labels."""
     print()
     print("Confusion matrix (rows = true, columns = predicted):")
     label_width = max(len(label) for label in LABELS) + 2
@@ -247,18 +193,14 @@ def _print_confusion_matrix(metrics: dict[str, Any]) -> None:
     for label, row in zip(LABELS, metrics["confusion_matrix"]):
         print(f"{label:<{label_width}}" + "".join(f"{value:>{label_width}d}" for value in row))
 
-
 def _print_feature_importance(feature_importance: dict[str, float]) -> None:
-    """Print feature importances, highest first."""
     print()
     print("Feature importance (one-hot importances aggregated per input feature):")
     ordered = sorted(feature_importance.items(), key=lambda item: item[1], reverse=True)
     for feature, value in ordered:
         print(f"  {feature:<22}{value:>9.4f}")
 
-
 def main() -> int:
-    """Train, evaluate and persist the model.  Returns a process exit code."""
     started = time.perf_counter()
     print(f"Project root: {PROJECT_ROOT}")
 
@@ -325,7 +267,6 @@ def main() -> int:
         print(f"  {path.name:<14}{path.stat().st_size / (1024 * 1024):>8.2f} MB  {path}")
     print(f"\nTotal elapsed time: {time.perf_counter() - started:.1f}s")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

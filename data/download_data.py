@@ -1,15 +1,3 @@
-"""Download the NSL-KDD train/test splits used by this project.
-
-The files are headerless CSV with 43 columns (41 features plus ``class`` and
-``difficulty``).  Downloads are skipped when a non-empty local file already
-exists; row counts are always validated.
-
-Usage::
-
-    python data/download_data.py
-    python data/download_data.py --force
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,29 +11,23 @@ DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
 
 BASE_URL = "https://raw.githubusercontent.com/defcom17/NSL_KDD/master/"
 
-#: Local file name -> URL.  ``+`` is percent-encoded as ``%2B``.
 SOURCES: dict[str, str] = {
     "KDDTrain+.txt": BASE_URL + "KDDTrain%2B.txt",
     "KDDTest+.txt": BASE_URL + "KDDTest%2B.txt",
 }
 
-#: Expected number of data rows for each split.
 EXPECTED_ROWS: dict[str, int] = {
     "KDDTrain+.txt": 125_973,
     "KDDTest+.txt": 22_544,
 }
 
-_CHUNK_SIZE = 1024 * 1024  # 1 MiB
-
+_CHUNK_SIZE = 1024 * 1024
 
 def count_data_rows(path: str | Path) -> int:
-    """Count non-blank lines in a dataset file."""
     with Path(path).open("r", encoding="utf-8", errors="replace") as handle:
         return sum(1 for line in handle if line.strip())
 
-
 def validate_row_count(path: str | Path, expected: int) -> int:
-    """Return the row count, raising ``ValueError`` when it does not match."""
     actual = count_data_rows(path)
     if actual != expected:
         raise ValueError(
@@ -54,9 +36,7 @@ def validate_row_count(path: str | Path, expected: int) -> int:
         )
     return actual
 
-
 def _download_file(url: str, destination: Path, expected_rows: int) -> None:
-    """Stream ``url`` to ``destination`` and validate the row count."""
     partial = destination.with_name(destination.name + ".part")
     try:
         request = urllib.request.Request(url, headers={"User-Agent": "nsl-kdd-downloader/1.0"})
@@ -92,21 +72,7 @@ def _download_file(url: str, destination: Path, expected_rows: int) -> None:
         partial.unlink(missing_ok=True)
         raise
 
-
 def run(data_dir: str | Path = DEFAULT_DATA_DIR, force: bool = False) -> int:
-    """Ensure both splits exist locally and have the expected row counts.
-
-    Args:
-        data_dir: Directory that holds ``KDDTrain+.txt`` and ``KDDTest+.txt``.
-        force: Re-download files even when a non-empty local copy exists.
-
-    Returns:
-        Process exit code (``0`` on success).
-
-    Raises:
-        ValueError: If a local file has an unexpected row count.
-        urllib.error.URLError: If a required download fails.
-    """
     directory = Path(data_dir).expanduser().resolve()
     directory.mkdir(parents=True, exist_ok=True)
     print(f"NSL-KDD data directory: {directory}")
@@ -125,9 +91,7 @@ def run(data_dir: str | Path = DEFAULT_DATA_DIR, force: bool = False) -> int:
     print("All NSL-KDD files are present and validated.")
     return 0
 
-
 def main(argv: list[str] | None = None) -> int:
-    """Command-line entry point."""
     parser = argparse.ArgumentParser(
         description="Download and validate the NSL-KDD train/test splits."
     )
@@ -149,7 +113,6 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, urllib.error.URLError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

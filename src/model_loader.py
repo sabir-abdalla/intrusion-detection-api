@@ -1,16 +1,3 @@
-"""Thread-safe lazy loading of the NSL-KDD model artifacts.
-
-The module deliberately performs **no** file I/O at import time: importing it is
-always safe, even when ``model.pkl``, ``scaler.pkl`` or ``metadata.json`` are
-missing.  Artifacts are loaded on first use through :func:`load_artifacts`,
-:func:`get_model`, :func:`get_preprocessor` or :func:`get_metadata`, guarded by a
-process-wide :class:`threading.Lock` so concurrent first requests only load them
-once.
-
-Paths default to the project root and can be overridden with the ``MODEL_PATH``,
-``SCALER_PATH`` and ``METADATA_PATH`` environment variables.
-"""
-
 from __future__ import annotations
 
 import json
@@ -29,14 +16,12 @@ from src.preprocess import FEATURES, Preprocessor
 
 logger = logging.getLogger(__name__)
 
-#: Repository root (the directory containing ``model.pkl`` and ``scaler.pkl``).
 PROJECT_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 
 DEFAULT_MODEL_PATH: Final[Path] = PROJECT_ROOT / "model.pkl"
 DEFAULT_SCALER_PATH: Final[Path] = PROJECT_ROOT / "scaler.pkl"
 DEFAULT_METADATA_PATH: Final[Path] = PROJECT_ROOT / "metadata.json"
 
-#: Keys that must be present in ``metadata.json`` for ``/api/v1/metadata``.
 REQUIRED_METADATA_KEYS: Final[tuple[str, ...]] = (
     "trained_at",
     "metrics",
@@ -50,22 +35,11 @@ _model: Any | None = None
 _preprocessor: Preprocessor | None = None
 _metadata: dict[str, Any] | None = None
 
-
 class ModelNotLoadedError(RuntimeError):
-    """Raised when the model artifacts are missing, unreadable or inconsistent.
-
-    The message is written for operators: it names the offending path(s) and
-    explains how to fix the deployment (run training or set the environment
-    overrides).
-    """
+    pass
 
 
 def _resolve_path(env_var: str, default: Path) -> Path:
-    """Resolve an artifact path, honouring an optional environment override.
-
-    Relative overrides are interpreted relative to :data:`PROJECT_ROOT` so that
-    the service behaves the same regardless of the process working directory.
-    """
     raw = os.environ.get(env_var, "").strip()
     if not raw:
         return default
@@ -74,24 +48,16 @@ def _resolve_path(env_var: str, default: Path) -> Path:
         candidate = PROJECT_ROOT / candidate
     return candidate.resolve()
 
-
 def get_model_path() -> Path:
-    """Return the resolved path of ``model.pkl`` (``MODEL_PATH`` override)."""
     return _resolve_path("MODEL_PATH", DEFAULT_MODEL_PATH)
 
-
 def get_preprocessor_path() -> Path:
-    """Return the resolved path of ``scaler.pkl`` (``SCALER_PATH`` override)."""
     return _resolve_path("SCALER_PATH", DEFAULT_SCALER_PATH)
 
-
 def get_metadata_path() -> Path:
-    """Return the resolved path of ``metadata.json`` (``METADATA_PATH`` override)."""
     return _resolve_path("METADATA_PATH", DEFAULT_METADATA_PATH)
 
-
 def _missing_artifacts_message(missing: list[Path]) -> str:
-    """Build an actionable error message for missing artifact files."""
     paths = ", ".join(f"'{path}'" for path in missing)
     return (
         f"Model artifact(s) not found: {paths}. The inference service requires "
@@ -100,15 +66,7 @@ def _missing_artifacts_message(missing: list[Path]) -> str:
         "variables at valid artifact files."
     )
 
-
 def _validate_loaded_artifacts(model: Any, preprocessor: Any) -> None:
-    """Check that two loaded artifacts can be used together for inference.
-
-    Raises:
-        ModelNotLoadedError: If either object lacks the required inference
-            methods, exposes no classes, or disagrees about the encoded feature
-            count.
-    """
     if not callable(getattr(model, "predict", None)) or not callable(
         getattr(model, "predict_proba", None)
     ):
@@ -135,7 +93,7 @@ def _validate_loaded_artifacts(model: Any, preprocessor: Any) -> None:
     ):
         try:
             produced_features = len(preprocessor.get_feature_names_out())
-        except Exception as exc:  # pragma: no cover - defensive
+        except Exception as exc:
             raise ModelNotLoadedError(
                 "Could not inspect the fitted preprocessor's output feature names; "
                 "scaler.pkl may be corrupt or from an incompatible version."
@@ -148,26 +106,13 @@ def _validate_loaded_artifacts(model: Any, preprocessor: Any) -> None:
                 "the training pipeline."
             )
 
-
 def load_artifacts() -> None:
-    """Load the model and preprocessor into the process-wide cache.
-
-    The function is idempotent and thread-safe.  It loads both artifacts before
-    publishing either one, so callers never observe a half-initialised state.
-    Metadata is loaded separately by :func:`get_metadata`, because predictions do
-    not depend on it.
-
-    Raises:
-        ModelNotLoadedError: If a file is missing, cannot be unpickled, or is
-            incompatible with the other artifact.
-    """
     global _model, _preprocessor
 
     if _model is not None and _preprocessor is not None:
         return
 
     with _LOCK:
-        # Double-checked locking: another thread may have loaded while waiting.
         if _model is not None and _preprocessor is not None:
             return
 
@@ -197,40 +142,21 @@ def load_artifacts() -> None:
             scaler_path,
         )
 
-
 def get_model() -> Any:
-    """Return the cached fitted classifier, loading it on first use.
-
-    Raises:
-        ModelNotLoadedError: If the artifacts are unavailable.
-    """
     if _model is None:
         load_artifacts()
-    if _model is None:  # pragma: no cover - load_artifacts raises instead
+    if _model is None:
         raise ModelNotLoadedError(_missing_artifacts_message([get_model_path()]))
     return _model
 
-
 def get_preprocessor() -> Preprocessor:
-    """Return the cached fitted preprocessor, loading it on first use.
-
-    Raises:
-        ModelNotLoadedError: If the artifacts are unavailable.
-    """
     if _preprocessor is None:
         load_artifacts()
-    if _preprocessor is None:  # pragma: no cover - load_artifacts raises instead
+    if _preprocessor is None:
         raise ModelNotLoadedError(_missing_artifacts_message([get_preprocessor_path()]))
     return _preprocessor
 
-
 def get_metadata() -> dict[str, Any]:
-    """Return the cached contents of ``metadata.json``, loading it on first use.
-
-    Raises:
-        ModelNotLoadedError: If the file is missing, is not valid JSON, or does
-            not contain the keys required by the metadata endpoint.
-    """
     global _metadata
 
     if _metadata is not None:
@@ -285,25 +211,7 @@ def get_metadata() -> dict[str, Any]:
         logger.info("Loaded model metadata from '%s'.", metadata_path)
         return _metadata
 
-
 def predict(features: Mapping[str, Any]) -> tuple[str, float]:
-    """Classify a single connection.
-
-    Args:
-        features: Mapping containing every name in :data:`src.preprocess.FEATURES`.
-
-    Returns:
-        ``(label, confidence)`` where ``label`` is the class predicted by the
-        fitted model (e.g. ``"Normal"``) and ``confidence`` is the probability of
-        that class according to ``predict_proba``.  Probability columns are mapped
-        through ``model.classes_`` rather than :data:`src.preprocess.LABELS`,
-        because scikit-learn sorts classes alphabetically.
-
-    Raises:
-        ValueError: If a required feature is missing from ``features``.
-        ModelNotLoadedError: If the model artifacts are unavailable.
-        RuntimeError: If the model returns a malformed probability matrix.
-    """
     model = get_model()
     preprocessor = get_preprocessor()
 
@@ -341,24 +249,15 @@ def predict(features: Mapping[str, Any]) -> tuple[str, float]:
     logger.debug("Predicted %s with confidence %.6f.", label, confidence)
     return label, confidence
 
-
 def is_model_loaded() -> bool:
-    """Return whether both model and preprocessor are currently cached."""
     return _model is not None and _preprocessor is not None
 
-
 def reset_artifacts() -> None:
-    """Clear the artifact cache.
-
-    Primarily useful for tests and for reloading artifacts in a running process;
-    the next access lazily reloads them.
-    """
     global _model, _preprocessor, _metadata
     with _LOCK:
         _model = None
         _preprocessor = None
         _metadata = None
-
 
 __all__ = [
     "DEFAULT_METADATA_PATH",

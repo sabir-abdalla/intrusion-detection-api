@@ -1,4 +1,3 @@
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -8,17 +7,13 @@ venv/
 .coverage
 htmlcov/
 
-# Model/runtime artifacts
 *.log
 .env
 
-# Local dataset downloads (see data/download_data.py)
 data/*.txt
 
-# Local task brief (not part of the project)
 deepseek_text_*.txt
 
-# OS / editor
 .DS_Store
 Thumbs.db
 .vscode/

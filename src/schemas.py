@@ -1,20 +1,9 @@
-"""Pydantic v2 request and response schemas for the threat-detection API.
-
-The request schema mirrors the ten features defined in :mod:`src.preprocess`
-exactly: every field is required, numeric features carry the ranges documented in
-:data:`src.preprocess.FEATURE_SPEC`, and categorical features must be non-empty
-strings.  Unknown categorical *values* are intentionally allowed - the fitted
-``Preprocessor`` uses ``handle_unknown="ignore"`` - so only the basic shape is
-validated here.
-"""
-
 from __future__ import annotations
 
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-#: Realistic ``Normal`` connection used as the OpenAPI request example.
 NORMAL_PREDICTION_EXAMPLE: dict[str, Any] = {
     "duration": 0,
     "protocol_type": "tcp",
@@ -28,15 +17,7 @@ NORMAL_PREDICTION_EXAMPLE: dict[str, Any] = {
     "dst_host_srv_count": 255,
 }
 
-
 class PredictionRequest(BaseModel):
-    """A single network connection to classify.
-
-    The ten fields and their order match :data:`src.preprocess.FEATURES`.
-    Additional properties are rejected so callers cannot silently send fields
-    that the model would ignore.
-    """
-
     model_config = ConfigDict(
         extra="forbid",
         json_schema_extra={"example": NORMAL_PREDICTION_EXAMPLE},
@@ -108,10 +89,7 @@ class PredictionRequest(BaseModel):
         ),
     )
 
-
 class PredictionResponse(BaseModel):
-    """Classification result for a single connection."""
-
     is_threat: bool = Field(
         ...,
         description="True when the predicted class is anything other than Normal.",
@@ -127,10 +105,7 @@ class PredictionResponse(BaseModel):
         description="Probability assigned to the predicted class.",
     )
 
-
 class HealthResponse(BaseModel):
-    """Liveness/readiness payload returned by ``GET /health``."""
-
     status: Literal["ok"] = Field(
         default="ok",
         description="Service status; always 'ok' when the process is serving requests.",
@@ -140,20 +115,14 @@ class HealthResponse(BaseModel):
         description="Whether the model and preprocessor artifacts are available.",
     )
 
-
 class FeatureSpec(BaseModel):
-    """Human-readable description of a single model feature."""
-
     model_config = ConfigDict(extra="allow")
 
     kind: str = Field(..., description="Feature kind: 'numeric' or 'categorical'.")
     description: str = Field(..., description="What the feature represents.")
     example: Any = Field(..., description="An example value for the feature.")
 
-
 class MetadataResponse(BaseModel):
-    """Model card served by ``GET /api/v1/metadata``."""
-
     features: dict[str, FeatureSpec] = Field(
         ...,
         description="Feature contract keyed by feature name (src.preprocess.FEATURE_SPEC).",
@@ -179,10 +148,7 @@ class MetadataResponse(BaseModel):
         description="Per-feature importance scores recorded in metadata.json.",
     )
 
-
 class RootResponse(BaseModel):
-    """Service discovery payload returned by ``GET /``."""
-
     service: str = Field(..., description="Human-readable service name.")
     name: str = Field(..., description="Service name (alias of 'service').")
     version: str = Field(..., description="API version.")
@@ -191,7 +157,6 @@ class RootResponse(BaseModel):
         ...,
         description="Relative paths of the exposed API endpoints.",
     )
-
 
 __all__ = [
     "NORMAL_PREDICTION_EXAMPLE",
