@@ -18,6 +18,7 @@ notebooks
 tests
 .probe
 requirements-dev.txt
+README.md
 
 .DS_Store
 Thumbs.db
