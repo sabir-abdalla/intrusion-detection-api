@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network threat check</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f6f8fb;
+  --panel: #ffffff;
+  --text: #172235;
+  --muted: #56657a;
+  --line: #cfdae8;
+  --accent: #2a5f9e;
+  --accent-hover: #214c80;
+  --on-accent: #f4f8ff;
+  --danger: #9d3d3d;
+  --shadow: 0 1px 2px rgba(23, 34, 53, 0.05), 0 16px 40px rgba(23, 34, 53, 0.08);
+  --radius: 6px;
+  --gap: 1.25rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e141d;
+    --panel: #161f2b;
+    --text: #dbe4f0;
+    --muted: #9aa9bd;
+    --line: #314052;
+    --accent: #8fb4e3;
+    --accent-hover: #a9c8ee;
+    --on-accent: #0f1b2a;
+    --danger: #d79a9a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.page {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 4.5rem 2rem 3rem;
+}
+h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(2rem, 4.5vw, 2.75rem);
+  line-height: 1.12;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.lede {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+.panel {
+  margin-top: 3rem;
+  padding: 2rem;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+h2 {
+  margin: 0 0 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.field span {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+input,
+select {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+input[type="number"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+input:focus,
+select:focus,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gap);
+  margin-top: 2rem;
+}
+button {
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+.primary {
+  padding: 0.85rem 4.25rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.primary:hover {
+  background: var(--accent-hover);
+}
+.primary:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.secondary {
+  padding: 0.85rem 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.secondary:hover {
+  color: var(--accent-hover);
+}
+.result {
+  margin-top: 3rem;
+}
+.result h2 {
+  margin-bottom: 1.25rem;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap);
+  color: var(--muted);
+}
+.empty p {
+  margin: 0;
+}
+#output {
+  margin: 0;
+}
+.verdict {
+  margin: 0 0 1.25rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.safe {
+  color: var(--accent);
+}
+.threat {
+  color: var(--danger);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  margin: 0;
+}
+.metric dt {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.metric dd {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+.footer {
+  display: flex;
+  gap: var(--gap);
+  margin-top: 4rem;
+  font-size: 0.9375rem;
+}
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  color: var(--accent-hover);
+}
+@media (max-width: 640px) {
+  .page {
+    padding: 3rem 1.25rem 2rem;
+  }
+  .panel {
+    padding: 1.5rem;
+  }
+  .fields,
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+  .primary {
+    width: 100%;
+    padding: 0.85rem 1.5rem;
+  }
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>Network threat check</h1>
+    <p class="lede">Classify a network connection as normal or as one of four attack types. Enter the connection features below, then check it against the model.</p>
+  </header>
+
+  <form id="check-form" class="panel">
+    <h2>Connection details</h2>
+    <div class="fields">
+      <label class="field">
+        <span>Duration</span>
+        <input name="duration" type="number" min="0" step="1" value="0" required>
+      </label>
+      <label class="field">
+        <span>Protocol</span>
+        <select name="protocol_type" required>
+          <option value="tcp" selected>tcp</option>
+          <option value="udp">udp</option>
+          <option value="icmp">icmp</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Service</span>
+        <input name="service" type="text" value="http" list="services" required>
+        <datalist id="services">
+          <option value="http"></option>
+          <option value="private"></option>
+          <option value="domain_u"></option>
+          <option value="smtp"></option>
+          <option value="ftp_data"></option>
+          <option value="ecr_i"></option>
+          <option value="telnet"></option>
+          <option value="finger"></option>
+        </datalist>
+      </label>
+      <label class="field">
+        <span>Flag</span>
+        <select name="flag" required>
+          <option value="SF" selected>SF</option>
+          <option value="S0">S0</option>
+          <option value="REJ">REJ</option>
+          <option value="RSTO">RSTO</option>
+          <option value="RSTR">RSTR</option>
+          <option value="S1">S1</option>
+          <option value="S2">S2</option>
+          <option value="S3">S3</option>
+          <option value="SH">SH</option>
+          <option value="OTH">OTH</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Source bytes</span>
+        <input name="src_bytes" type="number" min="0" step="1" value="232" required>
+      </label>
+      <label class="field">
+        <span>Destination bytes</span>
+        <input name="dst_bytes" type="number" min="0" step="1" value="8153" required>
+      </label>
+      <label class="field">
+        <span>Connection count</span>
+        <input name="count" type="number" min="0" step="1" value="5" required>
+      </label>
+      <label class="field">
+        <span>Service count</span>
+        <input name="srv_count" type="number" min="0" step="1" value="5" required>
+      </label>
+      <label class="field">
+        <span>SYN error rate</span>
+        <input name="serror_rate" type="number" min="0" max="1" step="0.01" value="0.2" required>
+      </label>
+      <label class="field">
+        <span>Destination host service count</span>
+        <input name="dst_host_srv_count" type="number" min="0" step="1" value="255" required>
+      </label>
+    </div>
+    <div class="actions">
+      <button class="primary" type="submit" id="submit">Check connection</button>
+      <button class="secondary" type="button" id="load-normal">Load normal example</button>
+      <button class="secondary" type="button" id="load-attack">Load attack example</button>
+    </div>
+  </form>
+
+  <section class="result" aria-live="polite">
+    <h2>Result</h2>
+    <div class="empty" id="empty">
+      <p>No connection checked yet.</p>
+      <button class="secondary" type="button" id="run-example">Run the attack example</button>
+    </div>
+    <div id="output" hidden>
+      <p class="verdict" id="verdict"></p>
+      <dl class="metrics">
+        <div class="metric">
+          <dt>Threat type</dt>
+          <dd id="type"></dd>
+        </div>
+        <div class="metric">
+          <dt>Confidence</dt>
+          <dd class="number" id="confidence"></dd>
+        </div>
+      </dl>
+    </div>
+    <p class="error" id="error" hidden></p>
+  </section>
+
+  <footer class="footer">
+    <a href="/docs">API documentation</a>
+    <a href="https://github.com/sabir-abdalla/intrusion-detection-api">Source code</a>
+  </footer>
+</main>
+
+<script>
+const form = document.getElementById("check-form");
+const submit = document.getElementById("submit");
+const empty = document.getElementById("empty");
+const output = document.getElementById("output");
+const error = document.getElementById("error");
+const verdict = document.getElementById("verdict");
+const type = document.getElementById("type");
+const confidence = document.getElementById("confidence");
+
+const examples = {
+  normal: {
+    duration: 0,
+    protocol_type: "tcp",
+    service: "http",
+    flag: "SF",
+    src_bytes: 232,
+    dst_bytes: 8153,
+    count: 5,
+    srv_count: 5,
+    serror_rate: 0.2,
+    dst_host_srv_count: 255
+  },
+  attack: {
+    duration: 0,
+    protocol_type: "tcp",
+    service: "private",
+    flag: "S0",
+    src_bytes: 0,
+    dst_bytes: 0,
+    count: 123,
+    srv_count: 6,
+    serror_rate: 1.0,
+    dst_host_srv_count: 26
+  }
+};
+
+function fill(values) {
+  for (const [name, value] of Object.entries(values)) {
+    form.elements.namedItem(name).value = value;
+  }
+}
+
+function reset() {
+  empty.hidden = false;
+  output.hidden = true;
+  error.hidden = true;
+}
+
+function showError(message) {
+  empty.hidden = true;
+  output.hidden = true;
+  error.hidden = false;
+  error.textContent = message;
+}
+
+function showResult(data) {
+  empty.hidden = true;
+  error.hidden = true;
+  output.hidden = false;
+  verdict.textContent = data.is_threat ? "Threat detected" : "No threat detected";
+  verdict.className = data.is_threat ? "verdict threat" : "verdict safe";
+  type.textContent = data.threat_type;
+  confidence.textContent = Number(data.confidence).toFixed(2);
+}
+
+async function check(values) {
+  submit.disabled = true;
+  submit.textContent = "Checking connection…";
+  try {
+    const response = await fetch("/api/v1/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values)
+    });
+    if (!response.ok) {
+      showError("Check the fields and try again.");
+      return;
+    }
+    showResult(await response.json());
+  } catch (failure) {
+    showError("The service could not be reached.");
+  } finally {
+    submit.disabled = false;
+    submit.textContent = "Check connection";
+  }
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(form).entries());
+  for (const name of ["duration", "src_bytes", "dst_bytes", "count", "srv_count", "serror_rate", "dst_host_srv_count"]) {
+    values[name] = Number(values[name]);
+  }
+  check(values);
+});
+
+document.getElementById("load-normal").addEventListener("click", () => {
+  fill(examples.normal);
+  reset();
+});
+
+document.getElementById("load-attack").addEventListener("click", () => {
+  fill(examples.attack);
+  reset();
+});
+
+document.getElementById("run-example").addEventListener("click", () => {
+  fill(examples.attack);
+  check({ ...examples.attack });
+});
+
+reset();
+</script>
+</body>
+</html>

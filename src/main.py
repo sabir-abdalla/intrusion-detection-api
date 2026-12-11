@@ -3,9 +3,10 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from src.model_loader import (
     ModelNotLoadedError,
@@ -40,6 +41,8 @@ Normal, DoS, Probe, R2L or U2R.  The ten accepted features are defined by the
 shared preprocessing contract in ``src.preprocess``; categorical values that were
 not seen during training are accepted and encoded as all-zero indicator blocks.
 """.strip()
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -119,6 +122,10 @@ async def unhandled_exception_handler(
         content={"detail": "Internal server error."},
     )
 
+@app.get("/demo", include_in_schema=False)
+def demo_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "demo.html")
+
 @app.get(
     "/",
     response_model=RootResponse,
@@ -133,6 +140,7 @@ def read_root() -> RootResponse:
         docs_url=app.docs_url or "/docs",
         endpoints=[
             "/",
+            "/demo",
             "/health",
             "/api/v1/predict",
             "/api/v1/metadata",

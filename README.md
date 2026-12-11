@@ -55,6 +55,15 @@ FastAPI /api/v1/predict ──► {"is_threat": ..., "threat_type": ..., "confid
 5. **Packaging** — the Docker image, pytest suite and GitHub Actions workflow
    make the same service reproducible and testable.
 
+## Try the demo
+
+The service ships a one-page browser demo at `/demo`. Pick an example or edit the
+fields, select **Check connection**, and read the verdict.
+
+![Browser demo](docs/images/demo.gif)
+
+The screenshots later in this README show the same endpoint in the Swagger UI.
+
 ---
 
 ## Highlights
@@ -101,6 +110,8 @@ intrusion-detection-api/
 │   ├── schemas.py               # Pydantic request/response models
 │   ├── model_loader.py          # thread-safe lazy model loading + inference
 │   ├── preprocess.py            # feature contract + encoder/scaler pipeline
+│   ├── static/
+│   │   └── demo.html            # browser demo at /demo
 │   └── train.py                 # training, evaluation, artifact serialisation
 └── tests/
     ├── __init__.py
@@ -151,8 +162,9 @@ aggregated feature importances.
 uvicorn src.main:app --host 0.0.0.0 --port 8000
 ```
 
-Interactive documentation: <http://127.0.0.1:8000/docs> · ReDoc:
-<http://127.0.0.1:8000/redoc> · OpenAPI JSON: `/openapi.json`
+Interactive documentation: <http://127.0.0.1:8000/docs> · Browser demo:
+<http://127.0.0.1:8000/demo> · ReDoc: <http://127.0.0.1:8000/redoc> · OpenAPI
+JSON: `/openapi.json`
 
 ---
 

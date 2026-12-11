@@ -37,7 +37,7 @@ DOS_PAYLOAD: dict[str, Any] = {
 
 PREDICTION_KEYS = {"is_threat", "threat_type", "confidence"}
 
-EXPECTED_ENDPOINTS = {"/", "/health", "/api/v1/predict", "/api/v1/metadata"}
+EXPECTED_ENDPOINTS = {"/", "/demo", "/health", "/api/v1/predict", "/api/v1/metadata"}
 
 @pytest.fixture(scope="module")
 def client() -> Iterator[TestClient]:
@@ -127,6 +127,13 @@ def test_root_returns_service_info(client: TestClient) -> None:
     assert body["version"].count(".") == 2, body["version"]
     assert isinstance(body["endpoints"], list)
     assert EXPECTED_ENDPOINTS.issubset(set(body["endpoints"]))
+
+
+def test_demo_page_is_served(client: TestClient) -> None:
+    response = client.get("/demo")
+
+    assert response.status_code == 200, response.text
+    assert "Network threat check" in response.text
 
 def test_metadata_exposes_feature_contract(client: TestClient) -> None:
     response = client.get("/api/v1/metadata")
