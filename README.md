@@ -6,6 +6,12 @@ A production-oriented Machine Learning API that classifies network connections a
 The project covers the full MLOps path: data ingestion, preprocessing, model
 training, a FastAPI inference service, Docker packaging, automated tests and CI.
 
+**Live demo:** <https://threat-detection-api-4eky.onrender.com/demo> · **API docs:**
+<https://threat-detection-api-4eky.onrender.com/docs>
+
+> The demo runs on Render's free tier, which sleeps after 15 minutes idle. The
+> first request can take about a minute to wake.
+
 ## What this project does
 
 You give it the summary statistics of one network connection — protocol, service,
@@ -58,7 +64,8 @@ FastAPI /api/v1/predict ──► {"is_threat": ..., "threat_type": ..., "confid
 ## Try the demo
 
 The service ships a one-page browser demo at `/demo`. Pick an example or edit the
-fields, select **Check connection**, and read the verdict.
+fields, select **Check connection**, and read the verdict. The live version is at
+<https://threat-detection-api-4eky.onrender.com/demo>.
 
 ![Browser demo](docs/images/demo.gif)
 
@@ -226,6 +233,18 @@ curl -s -X POST http://localhost:8000/api/v1/predict \
       }'
 # {"is_threat":true,"threat_type":"DoS","confidence":1.0}
 ```
+
+## Deployment
+
+The service is deployed as a Docker web service on Render:
+
+- Demo: <https://threat-detection-api-4eky.onrender.com/demo>
+- API docs: <https://threat-detection-api-4eky.onrender.com/docs>
+- Health: <https://threat-detection-api-4eky.onrender.com/health>
+
+The container binds to Render's `PORT` variable and Render checks `/health`.
+Free instances sleep after 15 minutes idle, so the first request can take about a
+minute.
 
 ## Walkthrough with screenshots
 
