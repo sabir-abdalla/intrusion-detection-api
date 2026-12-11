@@ -71,6 +71,41 @@ fields, select **Check connection**, and read the verdict. The live version is a
 
 The screenshots later in this README show the same endpoint in the Swagger UI.
 
+## Experiment with the demo
+
+The demo accepts any values within the model's ranges. Load an example, then
+change one field at a time to see how the verdict moves.
+
+### Good ways to experiment
+
+- Load the attack example, check it, then change `serror_rate` from `1.0` to
+  `0.0` and check again. The confidence — and sometimes the class — changes.
+- Try `flag` `S0` with `src_bytes` `0` and a high `serror_rate` for a SYN-flood
+  shape.
+- Try `service` `http`, `flag` `SF`, a few hundred source bytes and a few
+  thousand destination bytes for a normal web request.
+
+Keep bytes and counts as non-negative integers and `serror_rate` between `0` and
+`1`. Use the example buttons as a starting point — the model is only as
+meaningful as the values you feed it.
+
+### Possible outcomes
+
+The demo can return any of five classes:
+
+| Outcome | What it means | Typical signals in these ten features |
+|---|---|---|
+| **Normal** | Benign traffic | `SF`, modest byte counts, low connection counts — **Load normal example** |
+| **DoS** | Denial of service; a flood exhausting a host | `S0`, `0` bytes, `serror_rate` near `1`, high `count` — **Load attack example** |
+| **Probe** | Scanning and reconnaissance | `REJ` or `S0`, short low-byte connections, many attempts |
+| **R2L** | Remote-to-local; breaking into an account | Not reliably separable — the strongest R2L indicators (failed logins, logged-in state) are not in the ten features |
+| **U2R** | User-to-root; privilege escalation | Not reliably separable — rare, and root-shell/compromised-count features are absent |
+
+The model uses 10 of NSL-KDD's 41 features, so it can only react to these
+aggregate connection statistics. R2L and U2R recall is low; the demo is honest
+about that. The built-in Normal and DoS examples are the most dependable
+demonstrations.
+
 ---
 
 ## Highlights
