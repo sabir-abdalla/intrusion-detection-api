@@ -6,6 +6,55 @@ A production-oriented Machine Learning API that classifies network connections a
 The project covers the full MLOps path: data ingestion, preprocessing, model
 training, a FastAPI inference service, Docker packaging, automated tests and CI.
 
+## What this project does
+
+You give it the summary statistics of one network connection — protocol, service,
+flag, bytes, connection counts, SYN-error rate — and it answers three things:
+
+- **Is this connection a threat?** (`is_threat`)
+- **What kind of threat?** (`threat_type`)
+- **How sure is the model?** (`confidence`, 0–1)
+
+| Label | Meaning | Typical NSL-KDD attacks |
+|---|---|---|
+| **Normal** | Benign traffic | normal |
+| **DoS** | Denial of service; floods that exhaust a host | neptune, smurf, teardrop, back |
+| **Probe** | Reconnaissance / scanning | nmap, portsweep, satan, ipsweep |
+| **R2L** | Remote-to-local; breaking into an account from outside | guess_passwd, ftp_write, imap |
+| **U2R** | User-to-root; privilege escalation after login | buffer_overflow, rootkit, perl |
+
+The model does not watch packets live. It scores one already-measured connection,
+which makes it a compact demonstration of how a trained model becomes a deployed
+service — not a drop-in replacement for a production IDS.
+
+## How it works
+
+```text
+NSL-KDD data (125,973 train / 22,544 test rows, 41 raw features)
+        │
+        ▼
+10-feature contract ──► one-hot encode protocol_type, service, flag
+                    ──► standardize duration, bytes, counts, serror_rate
+        │
+        ▼
+Random Forest (200 trees) ──► model.pkl
+        │                  ──► scaler.pkl
+        ▼
+FastAPI /api/v1/predict ──► {"is_threat": ..., "threat_type": ..., "confidence": ...}
+```
+
+1. **Data** — `data/download_data.py` fetches and validates the NSL-KDD splits.
+2. **Preprocessing** — `src/preprocess.py` owns the feature contract, one-hot
+   encodes the three categorical fields and standardizes the seven numeric ones.
+3. **Training** — `src/train.py` trains the random forest on the 10 features,
+   evaluates on the held-out split and writes `model.pkl`, `scaler.pkl` and
+   `metadata.json`.
+4. **Serving** — `src/model_loader.py` loads both artifacts once, runs the
+   preprocessing matrix through the model and maps the class back to a label;
+   `src/main.py` exposes it over HTTP with Pydantic validation.
+5. **Packaging** — the Docker image, pytest suite and GitHub Actions workflow
+   make the same service reproducible and testable.
+
 ---
 
 ## Highlights
@@ -35,6 +84,8 @@ intrusion-detection-api/
 ├── requirements.txt             # runtime dependencies
 ├── requirements-dev.txt         # runtime + pytest/httpx
 ├── README.md
+├── docs/
+│   └── images/                  # screenshots used in this README
 ├── metadata.json                # model card and evaluation metrics
 ├── model.pkl                    # trained RandomForestClassifier
 ├── scaler.pkl                   # fitted Preprocessor (OneHotEncoder + StandardScaler)
@@ -163,6 +214,56 @@ curl -s -X POST http://localhost:8000/api/v1/predict \
       }'
 # {"is_threat":true,"threat_type":"DoS","confidence":1.0}
 ```
+
+## Walkthrough with screenshots
+
+The screenshots below were taken from the running service at
+`http://localhost:8000` using the Swagger UI. For this walkthrough the service
+was started with:
+
+```bash
+docker run --rm -p 8000:8000 threat-detection-api
+```
+
+### 1. Open the interactive docs
+
+Start the service (see Quickstart or Docker above) and open
+<http://localhost:8000/docs>. Swagger lists the four endpoints and lets you send
+a request without writing any code.
+
+![Swagger UI showing the four endpoints](docs/images/01-swagger.png)
+
+### 2. Check that the model is loaded
+
+Expand **GET /health** → **Try it out** → **Execute**. `model_loaded: true`
+means `model.pkl` and `scaler.pkl` were found:
+
+![Health check response](docs/images/04-health.png)
+
+### 3. Classify a normal connection
+
+Expand **POST /api/v1/predict** → **Try it out**. The example body is prefilled
+with a normal HTTP connection; click **Execute** to send it. The response is
+`200` with `is_threat: false`, `threat_type: "Normal"` and a confidence of 0.99:
+
+![Normal connection prediction](docs/images/02-predict-normal.png)
+
+### 4. Classify a denial-of-service connection
+
+Replace the request body with a Neptune-style SYN flood (`tcp`, `private`, `S0`,
+0 bytes, `serror_rate: 1.0`) and click **Execute** again. The same endpoint now
+returns `is_threat: true` and `threat_type: "DoS"`:
+
+![DoS connection prediction](docs/images/03-predict-dos.png)
+
+### 5. Inspect the model card
+
+```bash
+curl -s http://localhost:8000/api/v1/metadata | python -m json.tool
+```
+
+returns the feature contract, class labels, training timestamp, evaluation
+metrics, hyperparameters and feature importances recorded in `metadata.json`.
 
 ---
 

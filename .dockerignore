@@ -19,6 +19,7 @@ tests
 .probe
 requirements-dev.txt
 README.md
+docs
 
 .DS_Store
 Thumbs.db
